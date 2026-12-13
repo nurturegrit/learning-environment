@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Striver's A2Z DSA Sheet — Solutions Guide & Practice Sheet (C++)</title>
+    
+    <!-- SEO Meta Tags -->
+    <meta name="description" content="Complete Striver A2Z DSA Sheet solutions in C++ (Better & Optimal). Download the free 390-page LeetCode dark mode PDF study guide (1-question-per-page), practice with the randomizer, and track solved questions.">
+    <meta name="keywords" content="striver a2z dsa sheet, strivers dsa sheet solutions, leetcode solutions cpp, dsa cheatsheet pdf, takeuforward solutions, coding interview preparation, striver a2z sheet pdf, data structures and algorithms, striver a2z sheet dark mode">
+    <meta name="author" content="avinash893">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://avinash893.github.io/dsa-scraper/">
+
+    <!-- OpenGraph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://avinash893.github.io/dsa-scraper/">
+    <meta property="og:title" content="Striver's A2Z DSA Sheet — Complete Solutions & Practice Guide">
+    <meta property="og:description" content="390-page LeetCode Dark Theme PDF guide + interactive practice randomizer and solved tracker for Striver's A2Z DSA course.">
+    <meta property="og:site_name" content="Striver DSA Solutions & Practice">
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:url" content="https://avinash893.github.io/dsa-scraper/">
+    <meta name="twitter:title" content="Striver's A2Z DSA Sheet — Solutions & Practice Guide (C++)">
+    <meta name="twitter:description" content="Free 390-page LeetCode Dark Mode PDF study guide (1-Q-1-page) + interactive solved tracker for 570 problems.">
+
+    <!-- Structured Data (JSON-LD) for Search Engines -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Striver's A2Z DSA Sheet Solutions & Practice App",
+      "operatingSystem": "Web, Windows, macOS, Linux",
+      "applicationCategory": "EducationalApplication",
+      "description": "Interactive study guide and automated solutions catalog for Striver's A2Z DSA Sheet with C++ optimal code, random question practice, and offline PDF guide.",
+      "url": "https://avinash893.github.io/dsa-scraper/",
+      "author": {
+        "@type": "Person",
+        "name": "avinash893"
+      }
+    }
+    </script>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="app.css">
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        <!-- Sidebar / Brand -->
+        <header class="app-header">
+            <div class="brand">
+                <div class="brand-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M2 17L12 22L22 17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M2 12L12 17L22 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <h1>DSA Scraper</h1>
+                    <span>Striver's A2Z Bot Control</span>
+                </div>
+            </div>
+            
+            <div class="status-panel">
+                <div id="status-indicator" class="status-badge status-idle">
+                    <span class="pulse"></span>
+                    <span class="status-label">Idle</span>
+                </div>
+                <div class="progress-container">
+                    <div class="progress-header">
+                        <span>Scraping Progress</span>
+                        <span id="progress-text">0 / 0 (0%)</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div id="progress-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Workspace -->
+        <main class="app-workspace">
+            
+            <!-- Left Column: Controls & Console -->
+            <section class="workspace-column controls-column">
+                <div class="panel control-panel">
+                    <h2>Scraper Control</h2>
+                    <div class="control-buttons">
+                        <button id="btn-start" class="btn btn-primary">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                            Start Scraper
+                        </button>
+                        <button id="btn-pause" class="btn btn-warning" disabled>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                            Pause
+                        </button>
+                        <button id="btn-resume" class="btn btn-primary" style="display: none;">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                            Resume
+                        </button>
+                        <button id="btn-stop" class="btn btn-danger" disabled>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18"/></svg>
+                            Stop
+                        </button>
+                    </div>
+                    
+                    <div class="selection-status">
+                        <span id="selection-count">All unscraped problems queue</span>
+                        <button id="btn-scrape-selected" class="btn btn-outline" style="display: none;">Scrape Selected (<span id="btn-sel-count">0</span>)</button>
+                    </div>
+                    
+                    <div class="actions-group">
+                        <button id="btn-export" class="btn btn-secondary w-100">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            Export Codes to Local Files
+                        </button>
+                    </div>
+                    
+                    <div class="actions-group" style="margin-top: 8px;">
+                        <button id="btn-random" class="btn w-100" style="background: linear-gradient(135deg, hsl(280, 75%, 55%), hsl(250, 75%, 55%)); color: white; border: none; font-weight: 600;">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="9" cy="9" r="1.5"/><circle cx="15" cy="15" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="9" cy="15" r="1.5"/><circle cx="15" cy="9" r="1.5"/></svg>
+                            Practice Random Question
+                        </button>
+                    </div>
+
+                    <div class="actions-group" style="margin-top: 8px;">
+                        <a id="btn-download-pdf" href="./striver_better_optimal_solutions.pdf" download="striver_better_optimal_solutions.pdf" class="btn w-100" style="background: linear-gradient(135deg, hsl(160, 84%, 39%), hsl(190, 85%, 45%)); color: white; border: none; font-weight: 600; text-decoration: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 10px 14px;">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="12" y2="18"/><line x1="15" y1="15" x2="12" y2="18"/></svg>
+                            Download Solutions PDF (390 Pages)
+                        </a>
+                    </div>
+
+                    <div class="actions-group">
+                        <button id="btn-open-python-runner" class="btn btn-secondary w-100">Open Python Playground</button>
+                    </div>
+                </div>
+
+                <div class="panel console-panel">
+                    <div class="panel-header">
+                        <h2>Live Console Log</h2>
+                        <button id="btn-clear-console" class="btn btn-icon" title="Clear Console">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        </button>
+                    </div>
+                    <div id="console-output" class="console-box">
+                        <div class="log-entry log-info">[System] Ready. Click 'Start Scraper' to begin scraping takeuforward.org...</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Middle Column: Sheet Explorer -->
+            <section class="workspace-column explorer-column">
+                <div class="panel explorer-panel">
+                    <div class="panel-header explorer-header">
+                        <h2>Striver A2Z Sheet</h2>
+                        <div class="search-bar">
+                            <input type="text" id="search-input" placeholder="Search problems...">
+                            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        </div>
+                    </div>
+                    
+                    <div class="explorer-toolbar">
+                        <label class="checkbox-container">
+                            <input type="checkbox" id="select-all-problems">
+                            <span class="checkmark"></span>
+                            Select All
+                        </label>
+                        <span id="filter-info">Loading problem count...</span>
+                    </div>
+
+                    <div id="sheet-explorer-tree" class="tree-container">
+                        <!-- Tree will be rendered here dynamically -->
+                        <div class="loading-state">
+                            <div class="spinner"></div>
+                            <span>Loading DSA Sheet structure...</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Column: Code & Details Viewer -->
+            <section class="workspace-column viewer-column">
+                <div class="panel viewer-panel empty-viewer" id="viewer-empty-state">
+                    <div class="empty-state-content">
+                        <div class="empty-state-icon">
+                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
+                            </svg>
+                        </div>
+                        <h3>No Problem Selected</h3>
+                        <p>Click on any problem in the sheet explorer list to view its scraped code solutions, complexity analysis, and external links.</p>
+                    </div>
+                </div>
+
+                <div class="panel viewer-panel" id="viewer-content-state" style="display: none;">
+                    <div class="viewer-meta">
+                        <div class="viewer-meta-left">
+                            <span id="view-problem-difficulty" class="badge">Easy</span>
+                            <span id="view-problem-category" class="meta-path">Learn the basics</span>
+                        </div>
+                        <div class="viewer-links">
+                            <button id="btn-toggle-solved" class="btn btn-icon-text btn-outline" style="padding: 6px 12px; font-size: 12px; font-weight: 600;">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 4px;"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+                                <span>Mark Solved</span>
+                            </button>
+                            <a id="link-leetcode" href="#" target="_blank" class="btn btn-icon-text link-external">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                                LeetCode
+                            </a>
+                            <a id="link-article" href="#" target="_blank" class="btn btn-icon-text link-external">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                                Article
+                            </a>
+                        </div>
+                    </div>
+                    
+                    <h2 id="view-problem-name">Problem Name</h2>
+                    
+                    <!-- Approach Selector -->
+                    <div class="approach-selector-container">
+                        <label for="approach-select">Approach:</label>
+                        <select id="approach-select" class="form-select">
+                            <option value="Brute Force">Brute Force</option>
+                        </select>
+                    </div>
+
+                    <!-- Code Section -->
+                    <div class="code-container-panel">
+                        <div class="code-header-tabs">
+                            <div class="lang-tabs" id="lang-tabs-container">
+                                <button class="tab-btn active" data-lang="cpp">C++</button>
+                                <button class="tab-btn" data-lang="java">Java</button>
+                                <button class="tab-btn" data-lang="python">Python</button>
+                                <button class="tab-btn" data-lang="javascript">JS</button>
+                            </div>
+                            <button id="btn-copy-code" class="btn btn-icon-text">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                Copy
+                            </button>
+                        </div>
+                        <div class="code-editor-area">
+                            <pre><code id="code-display" class="fira-code"></code></pre>
+                        </div>
+                    </div>
+
+                    <!-- Complexity Panel -->
+                    <div class="complexity-section">
+                        <h3>Complexity Analysis</h3>
+                        <div id="complexity-display" class="complexity-box">
+                            Time Complexity: O(N)<br>Space Complexity: O(1)
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <dialog id="python-runner-dialog" class="python-runner-dialog">
+        <div class="python-runner-shell">
+            <div class="panel-header">
+                <div>
+                    <h2>Python Playground</h2>
+                    <p class="python-runner-note">Runs in your browser with Pyodide. Your code is not uploaded; the Python runtime downloads on first use.</p>
+                </div>
+                <button id="btn-close-python-runner" class="btn btn-icon" aria-label="Close Python Playground">x</button>
+            </div>
+
+            <div class="python-runner-content">
+                <aside class="python-context-panel">
+                    <p id="python-context-path" class="python-context-path">Select a problem to see its context.</p>
+                    <h3 id="python-context-title" class="python-context-title">Problem context</h3>
+                    <div class="python-context-tabs" role="tablist" aria-label="Problem context">
+                        <button class="python-context-tab active" type="button" role="tab" aria-selected="true" data-python-context-tab="problem">Problem</button>
+                        <button class="python-context-tab" type="button" role="tab" aria-selected="false" data-python-context-tab="solution">Solution</button>
+                    </div>
+                    <div id="python-context-content" class="python-context-content" role="tabpanel" aria-live="polite">
+                        Choose a problem from the sheet to view its scraped details and solution explanation.
+                    </div>
+                </aside>
+
+                <div class="python-runner-workspace">
+                    <section class="python-editor-section">
+                        <label for="python-code">Python 3 code</label>
+                        <textarea id="python-code" class="python-code-editor" spellcheck="false" autocapitalize="off" autocomplete="off">value = int(input())
+print(value * 2)</textarea>
+                    </section>
+
+                    <section class="python-tests-section">
+                        <div class="python-section-header">
+                            <div>
+                                <h3>Test cases</h3>
+                                <p>Each case runs with its own standard input. Expected output is optional.</p>
+                            </div>
+                            <button id="btn-add-python-test" class="btn btn-outline" type="button">Add test case</button>
+                        </div>
+                        <div id="python-test-case-list" class="python-test-case-list">
+                            <div class="python-test-case">
+                                <div class="python-test-case-header">
+                                    <strong>Test case 1</strong>
+                                    <button class="btn btn-icon btn-remove-python-test" type="button" aria-label="Remove test case">x</button>
+                                </div>
+                                <div class="python-test-fields">
+                                    <label>Input (stdin)
+                                        <textarea class="python-test-input" rows="3" spellcheck="false">5</textarea>
+                                    </label>
+                                    <label>Expected output
+                                        <textarea class="python-test-expected" rows="3" spellcheck="false">10</textarea>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <div class="python-run-actions">
+                        <span id="python-run-status" role="status">Ready</span>
+                        <button id="btn-run-python" class="btn btn-primary" type="button">Run all test cases</button>
+                    </div>
+
+                    <section class="python-output-section">
+                        <h3>Console output</h3>
+                        <pre id="python-run-output" aria-live="polite">Run your code to see output and errors.</pre>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </dialog>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
