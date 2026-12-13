@@ -1,7 +1,6 @@
 # Striver's A2Z DSA Sheet — Complete Solutions Guide & Interactive Practice
 
 <p align="center">
-  <a href="https://avinash893.github.io/dsa-scraper/"><img src="https://img.shields.io/badge/Live_Demo-GitHub_Pages-2ea44f?style=for-the-badge&logo=github" alt="Live Demo"></a>
   <a href="./striver_better_optimal_solutions.pdf"><img src="https://img.shields.io/badge/Download-Solutions_PDF_(390_Pages)-0284c7?style=for-the-badge&logo=adobe-acrobat-reader&logoColor=white" alt="Download PDF"></a>
   <img src="https://img.shields.io/badge/Language-C++20-00599C?style=for-the-badge&logo=cplusplus" alt="C++">
   <img src="https://img.shields.io/badge/Theme-LeetCode_Dark-FFA116?style=for-the-badge&logo=leetcode" alt="LeetCode Dark">
@@ -17,9 +16,9 @@
 
 ## ⚡ Quick Links
 
-* 🌐 **Live Web Application & Solved Tracker:** [https://avinash893.github.io/dsa-scraper/](https://avinash893.github.io/dsa-scraper/)
+* 🌐 **Local Web Application & Solved Tracker:** Run `npm start` in `dsa-scraper` and open `http://localhost:3005`.
 * 📥 **Download Offline PDF Guide (390 Pages):** [striver_better_optimal_solutions.pdf](./striver_better_optimal_solutions.pdf)
-* 🐙 **GitHub Repository:** [https://github.com/avinash893/dsa-scraper](https://github.com/avinash893/dsa-scraper)
+* 🐙 **GitHub Repository:** [nurturegrit/learning-environment](https://github.com/nurturegrit/learning-environment/tree/main/dsa-scraper)
 
 ---
 
@@ -80,9 +79,9 @@ The study guide and crawler cover all major topics starting from fundamental sor
 To run the local scraper bot and Express dashboard:
 
 ```bash
-# 1. Clone repository
-git clone https://github.com/avinash893/dsa-scraper.git
-cd dsa-scraper
+# 1. Clone the learning repository
+git clone https://github.com/nurturegrit/learning-environment.git
+cd learning-environment/dsa-scraper
 
 # 2. Install dependencies
 npm install
