@@ -1,8 +1,9 @@
 import { chromium } from 'playwright';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'node:url';
 
-const DATA_FILE = './parsed_sheet.json';
+const DATA_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'parsed_sheet.json');
 
 // Load the database
 export function loadDatabase() {
@@ -20,6 +21,52 @@ export function loadDatabase() {
 // Save the database
 export function saveDatabase(data) {
     fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+}
+
+export function hasScrapedContent(problem) {
+    return Boolean(problem?.solutions && Object.keys(problem.solutions).length > 0);
+}
+
+export function parseExampleTestCases(text) {
+    const cases = [];
+    let input = '';
+    let expected = '';
+    let field = null;
+    let hasInput = false;
+
+    const saveCase = () => {
+        if (hasInput && input.trim()) {
+            cases.push({ input: input.trim(), expected: expected.trim() });
+        }
+        input = '';
+        expected = '';
+        field = null;
+        hasInput = false;
+    };
+
+    for (const rawLine of String(text || '').split(/\r?\n/)) {
+        const line = rawLine.replace(/^\s*Example\s*\d*\s*:?\s*/i, '').trim();
+        const inputMatch = line.match(/^(?:Input(?:\s+Format)?|Sample\s+Input)\s*[:：]\s*(.*)$/i);
+        const expectedMatch = line.match(/^(?:Expected\s+)?(?:Output(?:\s+Format)?|Result)\s*[:：]\s*(.*)$/i);
+
+        if (inputMatch) {
+            if (hasInput) saveCase();
+            hasInput = true;
+            field = 'input';
+            input = inputMatch[1];
+        } else if (expectedMatch) {
+            field = 'expected';
+            expected = expectedMatch[1];
+        } else if (/^(?:Explanation|Constraints|Note)\s*[:：]/i.test(line)) {
+            field = null;
+        } else if (field && line) {
+            if (field === 'input') input += `${input ? '\n' : ''}${line}`;
+            else expected += `${expected ? '\n' : ''}${line}`;
+        }
+    }
+
+    saveCase();
+    return cases;
 }
 
 async function extractProblemStatement(page) {
@@ -129,6 +176,91 @@ export async function scrapeProblemStatement(page, url, fallbackUrl = null) {
         throw new Error(`Could not load a statement source. ${errors.join('; ')}`);
     }
     return '';
+}
+
+export async function scrapePracticeProblem(page, url) {
+    const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    if (response && response.status() >= 400) {
+        throw new Error(`Practice page request failed with HTTP ${response.status()}: ${url}`);
+    }
+
+    await page.waitForTimeout(500);
+    const isCloudflare = await page.evaluate(() =>
+        document.title.includes('Cloudflare')
+        || !!document.querySelector('#challenge-running')
+        || !!document.querySelector('#cf-challenge-stage')
+    );
+    if (isCloudflare) throw new Error(`Cloudflare challenge while loading practice page: ${url}`);
+
+    const statement = await extractProblemStatement(page);
+    const title = await page.evaluate(() => document.querySelector('h1')?.innerText.trim() || '');
+    const exampleTexts = await page.evaluate(() => {
+        const root = document.querySelector('main[class*="ProblemTabset"]') || document;
+        return Array.from(root.querySelectorAll('[class*="ProblemPanel"][class*="richText"]'))
+            .filter(block => {
+                const section = block.closest('section');
+                const heading = section?.querySelector('h2, h3, h4');
+                return /^Example\b/i.test(heading?.innerText.trim() || '');
+            })
+            .map(block => block.innerText.trim())
+            .filter(Boolean);
+    });
+
+    return {
+        title: (title || '').trim(),
+        statement,
+        testCases: exampleTexts.flatMap(parseExampleTestCases)
+    };
+}
+
+export async function scrapeArticleTestCases(page, url) {
+    const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    if (response && response.status() >= 400) {
+        throw new Error(`Article request failed with HTTP ${response.status()}: ${url}`);
+    }
+
+    await page.waitForTimeout(1000);
+    const { title, examplesText } = await page.evaluate(() => {
+        const examplesDetails = Array.from(document.querySelectorAll('details')).find(details =>
+            /^Examples?$/i.test(details.querySelector('summary')?.innerText.trim() || '')
+        );
+        if (examplesDetails) {
+            const clone = examplesDetails.cloneNode(true);
+            clone.querySelector('summary')?.remove();
+            return {
+                title: document.querySelector('h1')?.innerText.trim() || document.title,
+                examplesText: clone.innerText.trim()
+            };
+        }
+
+        const exampleSections = Array.from(document.querySelectorAll('article[class*="articleSection"] section'))
+            .filter(section => /^Example\b/i.test(section.querySelector('h2, h3, h4')?.innerText.trim() || ''));
+        if (exampleSections.length) {
+            return {
+                title: document.querySelector('h1')?.innerText.trim() || document.title,
+                examplesText: exampleSections.map(section => section.innerText.trim()).join('\n')
+            };
+        }
+
+        const examplesHeading = Array.from(document.querySelectorAll('h2, h3, h4'))
+            .find(heading => /^Examples?$/i.test(heading.innerText.trim()));
+        if (!examplesHeading) {
+            return { title: document.querySelector('h1')?.innerText.trim() || document.title, examplesText: '' };
+        }
+
+        const text = [];
+        for (let sibling = examplesHeading.nextElementSibling; sibling; sibling = sibling.nextElementSibling) {
+            if (/^H[1-6]$/.test(sibling.tagName)) break;
+            const content = sibling.innerText.trim();
+            if (content) text.push(content);
+        }
+        return {
+            title: document.querySelector('h1')?.innerText.trim() || document.title,
+            examplesText: text.join('\n')
+        };
+    });
+
+    return { title, testCases: parseExampleTestCases(examplesText) };
 }
 
 // Scrape a single article URL
@@ -320,10 +452,28 @@ export async function scrapeArticle(page, url) {
         };
         const isApproachHeading = heading => {
             const title = heading.innerText.trim();
-            return /\bapproach\b/i.test(title) && !/^(why|which|how|what|does|can|is|are)\b/i.test(title);
+            return (
+                (
+                    /\bapproach\b/i.test(title)
+                    && !/^Approach$/i.test(title)
+                    && !/^(why|which|how|what|does|can|is|are)\b/i.test(title)
+                )
+                || /^(brute\s*force|naive|better|optimal)\b/i.test(title)
+            );
         };
-        const getApproachHeading = element =>
-            Array.from(element.querySelectorAll('h2, h3, h4')).find(isApproachHeading);
+        const getApproachHeading = element => {
+            const headings = Array.from(element.querySelectorAll('h2, h3, h4'));
+            const explicitHeading = headings.find(isApproachHeading);
+            if (explicitHeading) return explicitHeading;
+
+            const approachSubheadingIndex = headings.findIndex(heading => /^Approach$/i.test(heading.innerText.trim()));
+            if (approachSubheadingIndex > 0) {
+                return headings.slice(0, approachSubheadingIndex)
+                    .reverse()
+                    .find(heading => !/^(algorithm|complexity analysis|dry run|examples?|solution)$/i.test(heading.innerText.trim()));
+            }
+            return null;
+        };
 
         const exampleBlocks = sections.flatMap(section =>
             Array.from(section.children)
@@ -350,10 +500,12 @@ export async function scrapeArticle(page, url) {
                 if (!approachHeading) continue;
 
                 const headings = Array.from(content.querySelectorAll('h2, h3, h4'));
+                const approachBodyHeading = headings.find(heading => /^Approach$/i.test(heading.innerText.trim()))
+                    || approachHeading;
                 const algorithmHeading = headings.find(heading => /^Algorithm$/i.test(heading.innerText.trim()));
                 const dryRunHeading = headings.find(heading => /^Dry Run$/i.test(heading.innerText.trim()));
                 const descriptionParts = [
-                    getTextAfterHeading(approachHeading),
+                    getTextAfterHeading(approachBodyHeading),
                     algorithmHeading && `Algorithm\n${getTextAfterHeading(algorithmHeading)}`,
                     dryRunHeading && getTextAfterHeading(dryRunHeading)
                 ].filter(Boolean);
@@ -483,7 +635,7 @@ export class ScraperOrchestrator {
             for (const sub of category.subcategories) {
                 for (const prob of sub.problems) {
                     total++;
-                    if (prob.scraped) {
+                    if (prob.scraped && hasScrapedContent(prob)) {
                         scraped++;
                     }
                 }
@@ -581,7 +733,7 @@ export class ScraperOrchestrator {
                             if (selectedProblems.includes(prob.problem_id)) {
                                 queue.push({ category, subcategory: sub, problem: prob });
                             }
-                        } else if (!prob.scraped && prob.article && prob.article !== null) {
+                        } else if ((!prob.scraped || !hasScrapedContent(prob)) && (prob.article || prob.practice)) {
                             // By default, scrape unscraped problems with valid article URLs
                             queue.push({ category, subcategory: sub, problem: prob });
                         }
@@ -611,10 +763,10 @@ export class ScraperOrchestrator {
                     data: { problem_id: problem.problem_id, problem_name: problem.problem_name }
                 });
 
-                let targetUrl = problem.article;
+                let targetUrl = problem.article || null;
                 
                 // If the URL is the patterns landing page, resolve the actual pattern URL dynamically
-                if (targetUrl.includes('must-do-pattern-problems-before-starting-dsa')) {
+                if (targetUrl?.includes('must-do-pattern-problems-before-starting-dsa')) {
                     const patternId = problem.problem_name.toLowerCase().replace('pattern', '').trim();
                     this.log(`Resolving individual page URL for Pattern ${patternId}...`);
                     
@@ -650,16 +802,19 @@ export class ScraperOrchestrator {
                 }
 
                 try {
-                    const result = await scrapeArticle(this.page, targetUrl);
-                    if (!result['Problem Statement']?.description && problem.plus) {
-                        const practiceUrl = new URL(problem.plus, 'https://takeuforward.org').toString();
-                        const statement = await scrapeProblemStatement(this.page, practiceUrl);
-                        if (statement) {
+                    const result = targetUrl ? await scrapeArticle(this.page, targetUrl) : {};
+                    let testCases = parseExampleTestCases(result.Examples?.description || '');
+                    const practiceSource = problem.practice || problem.plus;
+                    if (practiceSource && (!result['Problem Statement']?.description || !testCases.length)) {
+                        const practiceUrl = new URL(practiceSource, 'https://takeuforward.org').toString();
+                        const practiceProblem = await scrapePracticeProblem(this.page, practiceUrl);
+                        if (!result['Problem Statement']?.description && practiceProblem.statement) {
                             result['Problem Statement'] = {
                                 title: 'Problem Statement',
-                                description: statement
+                                description: practiceProblem.statement
                             };
                         }
+                        if (!testCases.length) testCases = practiceProblem.testCases;
                     }
                     if (Object.keys(result).length === 0) {
                         throw new Error('No content was extracted; existing problem data was left unchanged.');
@@ -667,6 +822,7 @@ export class ScraperOrchestrator {
                     
                     // Update DB in-memory
                     problem.solutions = result;
+                    if (testCases.length) problem.test_cases = testCases;
                     problem.scraped = true;
                     problem.scraped_at = new Date().toISOString();
                     

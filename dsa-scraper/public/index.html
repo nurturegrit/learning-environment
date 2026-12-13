@@ -216,10 +216,19 @@
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                                 Article
                             </a>
+                            <a id="link-practice" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-icon-text link-external" style="display: none;">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5v14l11-7z"/></svg>
+                                Practice
+                            </a>
                         </div>
                     </div>
                     
                     <h2 id="view-problem-name">Problem Name</h2>
+
+                    <section class="problem-statement-panel" aria-labelledby="problem-statement-heading">
+                        <h3 id="problem-statement-heading">Problem Statement</h3>
+                        <div id="problem-statement-content">Select a problem to view its statement.</div>
+                    </section>
                     
                     <!-- Approach Selector -->
                     <div class="approach-selector-container">
@@ -295,7 +304,7 @@ print(value * 2)</textarea>
                         <div class="python-section-header">
                             <div>
                                 <h3>Test cases</h3>
-                                <p>Each case runs with its own standard input. Expected output is optional.</p>
+                                <p>Each case runs with its own standard input. Scraped samples are copied as shown and may need adapting to your solution's input format. Expected output is optional.</p>
                             </div>
                             <button id="btn-add-python-test" class="btn btn-outline" type="button">Add test case</button>
                         </div>

@@ -31,7 +31,7 @@ The study guide (`striver_better_optimal_solutions.pdf`) is specifically formatt
 * **🎯 Better & Optimal Approaches Only:** Skips repetitive brute-force methods to focus exclusively on production-grade interview solutions.
 * **🎨 LeetCode Dark Editor Theme:** Full C++ syntax highlighting (VS Code / LeetCode Dark Plus palette) with unescaped symbols (`#include <bits/stdc++.h>`, `cout << "..."`).
 * **⚖️ Side-by-Side Tradeoffs:** Questions featuring both *Better* and *Optimal* solutions present them side-by-side in a 2-column layout for comparison.
-* **📝 Complete Context:** Each page includes the question title, difficulty badge, direct practice links (LeetCode / Article), problem statement with sample inputs/outputs, and time & space complexity.
+* **📝 Complete Context:** Each page includes the question title, difficulty badge, separately mapped LeetCode, article, and practice links, problem statement with sample inputs/outputs, and time & space complexity.
 
 ---
 
@@ -41,10 +41,12 @@ You can also run or practice directly in your browser:
 
 1. **🎲 Practice Random Question:** Hit the randomizer to pick an unsolved question from Striver's sheet, prioritizing weak spots.
 2. **✅ Persistent Solved Checkmarks:** Track your daily progress with checkmarks saved in browser `localStorage`.
-3. **🔍 Instant Search & Filter:** Filter all 474 problems by difficulty (`Easy`, `Medium`, `Hard`) or topic keyword.
-4. **📦 One-Click Export:** Download a `.zip` archive containing the solutions structured into categorized folders or download the single-file PDF.
-5. **🐍 Python Playground:** Write and run Python 3 in the browser, add stdin/expected-output test cases, and view output or tracebacks in the playground and live console. Runs use Pyodide in a Web Worker; the first run needs an internet connection to download the runtime, and each test case has a 10-second limit.
-6. **🧩 Per-Problem Practice:** Open the Python Playground from any problem row. Its context panel shows the saved problem details and a separate solution-explanation tab; code and test-case drafts stay separate for each problem during the session.
+3. **Topic progress:** Completion bars at category and subcategory levels advance automatically as leaf problems are marked solved.
+4. **🔍 Instant Search & Filter:** Filter all 474 problems by difficulty (`Easy`, `Medium`, `Hard`) or topic keyword.
+5. **📦 One-Click Export:** Download a `.zip` archive containing the solutions structured into categorized folders or download the single-file PDF.
+6. **🐍 Python Playground:** Write and run Python 3 in the browser, start with scraped sample test cases, add stdin/expected-output cases, and view output or tracebacks in the playground and live console. Sample input is copied as shown from the source and may need adapting to your solution's stdin format. Runs use Pyodide in a Web Worker; the first run needs an internet connection to download the runtime, and each test case has a 10-second limit.
+7. **🧩 Per-Problem Practice:** Open the Python Playground from any problem row. Its context panel shows the saved problem details and a separate solution-explanation tab; code and test-case drafts stay separate for each problem during the session. The dashboard reopens the last viewed problem and topic after a refresh.
+8. **Problem details:** The selected problem statement is displayed in its own section above the approach selector, not as an approach option.
 
 ---
 
@@ -108,6 +110,13 @@ npm run find-urls -- --apply
 ```
 
 The finder matches existing entries by live problem ID or exact name, updates their URLs, and adds new problems from the live sheet. Existing local problems no longer present in the live sheet are kept. After applying, select updated entries in the dashboard to re-scrape them; newly added problems are already marked unscraped.
+
+Fetch and save sample test cases from stored examples, practice pages, and article pages with:
+```bash
+npm run backfill-test-cases
+```
+
+The backfill preserves existing cases and refuses to save if `parsed_sheet.json` changes while it is running.
 
 To regenerate the study guide PDF locally:
 ```bash

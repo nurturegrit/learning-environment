@@ -478,6 +478,37 @@ body {
     background-color: var(--bg-panel-hover);
 }
 
+.topic-progress {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 20px 7px 60px;
+}
+
+.topic-progress-label {
+    flex: 0 0 68px;
+    color: var(--text-muted);
+    font-size: 10px;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.topic-progress-track {
+    flex: 1;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 999px;
+    background-color: var(--bg-input);
+}
+
+.topic-progress-fill {
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--color-success), hsl(160, 84%, 55%));
+    transition: width 350ms ease;
+}
+
 .tree-node-arrow {
     display: flex;
     align-items: center;
@@ -806,6 +837,31 @@ body {
     letter-spacing: -0.4px;
     margin-bottom: 16px;
     color: var(--text-primary);
+}
+
+.problem-statement-panel {
+    margin-bottom: 16px;
+    padding: 14px 16px;
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--color-brand);
+    border-radius: var(--border-radius);
+    background-color: var(--bg-input);
+}
+
+.problem-statement-panel h3 {
+    margin: 0 0 8px;
+    color: var(--text-primary);
+    font-family: var(--font-title);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#problem-statement-content {
+    color: var(--text-secondary);
+    font-size: 12.5px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 /* Approach Selector dropdown */

@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
-import { scrapeArticle, scrapeProblemStatement } from './scraper.js';
+import {
+    parseExampleTestCases,
+    hasScrapedContent,
+    scrapeArticle,
+    scrapeArticleTestCases,
+    scrapePracticeProblem,
+    scrapeProblemStatement
+} from './scraper.js';
 
 let browser;
 
@@ -79,6 +86,53 @@ test('scrapes multiple modern article approaches and their code tabs', async () 
     }
 });
 
+test('keeps named approaches when each section has a generic Approach heading', async () => {
+    const page = await browser.newPage();
+    try {
+        const articleUrl = 'https://scraper.test/named-approaches';
+        await page.route(articleUrl, route => route.fulfill({
+            status: 200,
+            contentType: 'text/html',
+            body: `<article class="articleSection">
+                <div class="article">
+                    <h3>Brute Force</h3><h3>Approach</h3><p>Enumerate every subarray.</p>
+                    <h3>Dry Run</h3><p>Track each sum.</p>
+                </div>
+                <div><h3>Solution</h3></div>
+                <div class="codeGroup">
+                    <button class="text-(--color-text-primary)">C++</button>
+                    <div class="codePreview"><code>int bruteForce() {}</code></div>
+                </div>
+                <div class="article"><h3>Complexity Analysis</h3><p>O(n cubed)</p></div>
+            </article>
+            <article class="articleSection">
+                <div class="article">
+                    <h3>Optimal (Positive and Negative Numbers)</h3><h3>Approach</h3>
+                    <p>Use prefix sums and earliest indices.</p>
+                </div>
+                <div><h3>Solution</h3></div>
+                <div class="codeGroup">
+                    <button class="text-(--color-text-primary)">C++</button>
+                    <div class="codePreview"><code>int optimal() {}</code></div>
+                </div>
+                <div class="article"><h3>Complexity Analysis</h3><p>O(n)</p></div>
+            </article>`
+        }));
+
+        const result = await scrapeArticle(page, articleUrl);
+
+        assert.match(result['Brute Force'].description, /Enumerate every subarray\./);
+        assert.match(result['Brute Force'].description, /Track each sum\./);
+        assert.equal(result['Brute Force'].code['C++'], 'int bruteForce() {}');
+        assert.equal(result['Brute Force'].complexity, 'O(n cubed)');
+        assert.match(result['Optimal (Positive and Negative Numbers)'].description, /Use prefix sums and earliest indices\./);
+        assert.equal(result['Optimal (Positive and Negative Numbers)'].code['C++'], 'int optimal() {}');
+        assert.equal(result['Optimal (Positive and Negative Numbers)'].complexity, 'O(n)');
+    } finally {
+        await page.close();
+    }
+});
+
 test('extracts an explicitly labelled problem statement', async () => {
     const page = await browser.newPage();
     try {
@@ -139,6 +193,94 @@ test('extracts introductory text after a repeated article title', async () => {
         const statement = await scrapeProblemStatement(page, articleUrl);
 
         assert.equal(statement, 'Return the nodes visible from the left and right sides.');
+    } finally {
+        await page.close();
+    }
+});
+
+test('parses complete and input-only examples without including explanations', () => {
+    const examples = `Example 1:
+Input: arr = [2, 1]
+Output: [1, 2]
+Explanation: The values are sorted.
+
+Example 2:
+Input Format: N = 3
+Result: True
+Explanation: The input and result use alternate labels.
+
+Example 3:
+Input: N = 6
+Output:
+`;
+
+    assert.deepEqual(parseExampleTestCases(examples), [
+        { input: 'arr = [2, 1]', expected: '[1, 2]' },
+        { input: 'N = 3', expected: 'True' },
+        { input: 'N = 6', expected: '' }
+    ]);
+});
+
+test('treats scraped records without saved content as incomplete', () => {
+    assert.equal(hasScrapedContent({ scraped: true, solutions: {} }), false);
+    assert.equal(hasScrapedContent({ scraped: true, solutions: [] }), false);
+    assert.equal(hasScrapedContent({ scraped: true, solutions: { Examples: { description: 'Input: 2' } } }), true);
+});
+
+test('scrapes structured examples from a practice page', async () => {
+    const page = await browser.newPage();
+    try {
+        const practiceUrl = 'https://scraper.test/practice-examples';
+        await page.route(practiceUrl, route => route.fulfill({
+            status: 200,
+            contentType: 'text/html',
+            body: `<main class="ProblemTabset-module__main">
+                <div class="ProblemPanel-module__richText"><p>Return the sorted array.</p></div>
+                <section>
+                    <h3>Example 1</h3>
+                    <div class="ProblemPanel-module__richText">
+                        <p><strong>Input</strong>: nums = [3, 1]</p>
+                        <p><strong>Output</strong>: [1, 3]</p>
+                        <p><strong>Explanation</strong>: Sort the values.</p>
+                    </div>
+                </section>
+            </main>`
+        }));
+
+        const result = await scrapePracticeProblem(page, practiceUrl);
+
+        assert.equal(result.statement, 'Return the sorted array.');
+        assert.deepEqual(result.testCases, [
+            { input: 'nums = [3, 1]', expected: '[1, 3]' }
+        ]);
+    } finally {
+        await page.close();
+    }
+});
+
+test('scrapes examples from modern article sections', async () => {
+    const page = await browser.newPage();
+    try {
+        const articleUrl = 'https://scraper.test/article-examples';
+        await page.route(articleUrl, route => route.fulfill({
+            status: 200,
+            contentType: 'text/html',
+            body: `<h1>Quick Sorting</h1>
+                <article class="articleSection">
+                    <section class="exampleSection">
+                        <h3>Example 1</h3>
+                        <p>Input: arr = [3, 1]</p>
+                        <p>Output: [1, 3]</p>
+                    </section>
+                </article>`
+        }));
+
+        const result = await scrapeArticleTestCases(page, articleUrl);
+
+        assert.equal(result.title, 'Quick Sorting');
+        assert.deepEqual(result.testCases, [
+            { input: 'arr = [3, 1]', expected: '[1, 3]' }
+        ]);
     } finally {
         await page.close();
     }

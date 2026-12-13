@@ -35,27 +35,26 @@ function getLiveProblems(nodes, category = null, subcategory = null, result = []
     return result;
 }
 
-function getCurrentUrl(problem) {
-    if (typeof problem.blog_url === 'string' && problem.blog_url.trim()) {
-        return new URL(problem.blog_url, BASE_URL).href;
-    }
-
+function getLiveLinks(problem) {
     const destination = problem.redirectTo;
-    if (!destination?.contentType || !destination.itemSlug) return null;
+    const article = typeof problem.blog_url === 'string' && problem.blog_url.trim()
+        ? new URL(problem.blog_url, BASE_URL).href
+        : destination?.layoutType === 'theory' && destination.contentType && destination.itemSlug
+            ? new URL(`/learning/${destination.contentType}/${destination.itemSlug}`, BASE_URL).href
+            : null;
+    const practice = destination?.layoutType === 'practice' && destination.contentType && destination.itemSlug
+        ? new URL(`/practice/${destination.contentType}/${destination.itemSlug}`, BASE_URL).href
+        : null;
 
-    let url;
-    if (destination.layoutType === 'practice') {
-        url = new URL(`/practice/${destination.contentType}/${destination.itemSlug}`, BASE_URL);
-    } else if (destination.layoutType === 'theory') {
-        url = new URL(`/learning/${destination.contentType}/${destination.itemSlug}`, BASE_URL);
+    if (!article && destination?.layoutType === 'theory' && destination.contentType && destination.itemSlug) {
+        const url = new URL(`/learning/${destination.contentType}/${destination.itemSlug}`, BASE_URL);
         if (destination.subjectSlug) {
             url.searchParams.set('source', destination.subjectSlug);
         }
-    } else {
-        return null;
+        return { article: url.href, practice };
     }
 
-    return url.href;
+    return { article, practice };
 }
 
 function getLocalProblems(database) {
@@ -112,11 +111,12 @@ function getOrCreateSubcategory(category, liveSubcategory) {
     return subcategory;
 }
 
-function createLocalProblem(liveProblem, url) {
+function createLocalProblem(liveProblem, links) {
     return {
         problem_id: String(liveProblem.id),
         problem_name: liveProblem.label,
-        article: url,
+        article: links.article,
+        practice: links.practice,
         youtube: null,
         leetcode: null,
         plus: null,
@@ -175,29 +175,42 @@ for (const liveEntry of liveProblems) {
         continue;
     }
 
-    const url = getCurrentUrl(liveEntry.problem);
+    const links = getLiveLinks(liveEntry.problem);
     if (result.match) {
         matchedLocal.add(result.match);
-        if (url) foundUrls.push({ problem: result.match.problem, url });
+        if (links.article || links.practice) foundUrls.push({ problem: result.match.problem, links });
     } else {
-        newProblems.push({ ...liveEntry, url });
+        newProblems.push({ ...liveEntry, links });
     }
 }
 
-const changes = foundUrls.filter(({ problem, url }) => problem.article !== url);
+const changes = foundUrls.filter(({ problem, links }) =>
+    problem.article !== links.article || problem.practice !== links.practice
+);
+const legacyPracticeLinks = localProblems.filter(entry =>
+    !matchedLocal.has(entry)
+    && typeof entry.problem.article === 'string'
+    && /^https?:\/\/takeuforward\.org\/practice\//i.test(entry.problem.article)
+);
 const applyChanges = args.has('--apply');
-if (applyChanges && (changes.length > 0 || newProblems.length > 0)) {
-    for (const { problem, url } of changes) {
-        problem.article = url;
+if (applyChanges && (changes.length > 0 || legacyPracticeLinks.length > 0 || newProblems.length > 0)) {
+    for (const { problem, links } of changes) {
+        problem.article = links.article;
+        problem.practice = links.practice;
     }
 
-    for (const { problem, category: liveCategory, subcategory: liveSubcategory, url } of newProblems) {
+    for (const { problem } of legacyPracticeLinks) {
+        problem.practice ||= problem.article;
+        problem.article = null;
+    }
+
+    for (const { problem, category: liveCategory, subcategory: liveSubcategory, links } of newProblems) {
         if (!liveCategory || !liveSubcategory) {
             throw new Error(`Cannot categorize new live problem "${problem.label}".`);
         }
         const category = getOrCreateCategory(database, liveCategory);
         const subcategory = getOrCreateSubcategory(category, liveSubcategory);
-        subcategory.problems.push(createLocalProblem(problem, url));
+        subcategory.problems.push(createLocalProblem(problem, links));
     }
 
     const temporaryFile = `${DATA_FILE}.tmp`;
@@ -210,17 +223,18 @@ console.log(`Local problems: ${localProblems.length}`);
 console.log(`Existing live matches: ${matchedLocal.size}`);
 console.log(`URLs found: ${foundUrls.length}`);
 console.log(`URLs to update: ${changes.length}`);
+console.log(`Legacy practice URLs to reclassify: ${legacyPracticeLinks.length}`);
 console.log(`New live problems to add: ${newProblems.length}`);
 console.log(`Existing local problems not in live sheet (kept): ${localProblems.length - matchedLocal.size}`);
 console.log(`Ambiguous live matches left unchanged: ${ambiguous.length}`);
 console.log(applyChanges
-    ? `Updated ${changes.length} URLs and added ${newProblems.length} problems in parsed_sheet.json.`
+    ? `Updated ${changes.length} URL mappings, reclassified ${legacyPracticeLinks.length} legacy practice links, and added ${newProblems.length} problems in parsed_sheet.json.`
     : 'Preview only. Run with --apply to update URLs and add new problems.');
 
-for (const { problem, url } of changes.slice(0, 10)) {
-    console.log(`- URL ${problem.problem_name}: ${url}`);
+for (const { problem, links } of changes.slice(0, 10)) {
+    console.log(`- URLs ${problem.problem_name}: article=${links.article || 'none'}, practice=${links.practice || 'none'}`);
 }
 
-for (const { problem, category, subcategory, url } of newProblems.slice(0, 10)) {
-    console.log(`- NEW ${category?.label} / ${subcategory?.label} / ${problem.label}: ${url || 'no URL available'}`);
+for (const { problem, category, subcategory, links } of newProblems.slice(0, 10)) {
+    console.log(`- NEW ${category?.label} / ${subcategory?.label} / ${problem.label}: article=${links.article || 'none'}, practice=${links.practice || 'none'}`);
 }

@@ -6,6 +6,7 @@ let activeProblem = null;
 let activeCategoryName = '';
 let currentLanguage = 'cpp';
 let ws = null;
+const LAST_VIEWED_PROBLEM_KEY = 'lastViewedTopic';
 
 // DOM Elements
 const sheetTreeEl = document.getElementById('sheet-explorer-tree');
@@ -34,8 +35,10 @@ const viewerContentState = document.getElementById('viewer-content-state');
 const viewProbName = document.getElementById('view-problem-name');
 const viewProbDifficulty = document.getElementById('view-problem-difficulty');
 const viewProbCategory = document.getElementById('view-problem-category');
+const problemStatementContent = document.getElementById('problem-statement-content');
 const linkLeetcode = document.getElementById('link-leetcode');
 const linkArticle = document.getElementById('link-article');
+const linkPractice = document.getElementById('link-practice');
 const btnToggleSolved = document.getElementById('btn-toggle-solved');
 const approachSelect = document.getElementById('approach-select');
 const langTabsContainer = document.getElementById('lang-tabs-container');
@@ -92,6 +95,7 @@ async function fetchSheetData() {
         dsaSheet = await response.json();
         renderExplorerTree();
         updateFilterInfo();
+        restoreLastViewedProblem();
     } catch (e) {
         console.error('Error fetching sheet data:', e);
         logToConsole(`Error: Failed to fetch sheet data: ${e.message}`, 'error');
@@ -164,6 +168,14 @@ function logToConsole(message, type = 'info') {
     consoleOutput.scrollTop = consoleOutput.scrollHeight;
 }
 
+function isProblemScraped(problem) {
+    return Boolean(
+        problem?.scraped
+        && problem.solutions
+        && Object.keys(problem.solutions).length > 0
+    );
+}
+
 function addPythonTestCase(input = '', expected = '') {
     const testCase = document.createElement('div');
     testCase.className = 'python-test-case';
@@ -232,10 +244,19 @@ function savePythonDraft() {
     });
 }
 
-function resetPythonDraft() {
+function resetPythonDraft(testCases = []) {
     pythonCodeInput.value = '# Write your Python solution here.\n';
     pythonTestCaseList.replaceChildren();
-    addPythonTestCase();
+    const validTestCases = testCases.filter(testCase =>
+        testCase
+        && typeof testCase.input === 'string'
+        && typeof testCase.expected === 'string'
+    );
+    if (validTestCases.length) {
+        validTestCases.forEach(testCase => addPythonTestCase(testCase.input, testCase.expected));
+    } else {
+        addPythonTestCase();
+    }
 }
 
 function restorePythonDraft(draft) {
@@ -255,7 +276,7 @@ function openPythonPlayground(problem, categoryName = '') {
         if (draft) {
             restorePythonDraft(draft);
         } else {
-            resetPythonDraft();
+            resetPythonDraft(Array.isArray(problem.test_cases) ? problem.test_cases : []);
         }
     }
 
@@ -294,17 +315,13 @@ function renderPythonContext(problem, categoryName = '') {
 
     const solutions = problem.solutions || {};
     if (activeTab === 'problem') {
-        const statement = problem.problem_statement
-            || problem.description
-            || solutions['Problem Statement']?.description
-            || solutions['Problem Description']?.description
-            || solutions.Problem?.description;
+        const statement = getProblemStatement(problem);
         const examples = solutions.Examples?.description;
 
         if (statement) appendPythonContextSection('Problem statement', statement);
         if (examples) appendPythonContextSection('Examples', examples);
         if (!statement && !examples) {
-            pythonContextContent.textContent = problem.scraped
+            pythonContextContent.textContent = isProblemScraped(problem)
                 ? 'No problem statement or examples were captured in this scraped record.'
                 : 'Problem details have not been scraped yet.';
         }
@@ -321,10 +338,20 @@ function renderPythonContext(problem, categoryName = '') {
     }
 
     if (explanationCount === 0) {
-        pythonContextContent.textContent = problem.scraped
+        pythonContextContent.textContent = isProblemScraped(problem)
             ? 'No solution explanation was captured in this scraped record.'
             : 'Solution explanations have not been scraped yet.';
     }
+}
+
+function getProblemStatement(problem) {
+    const solutions = problem?.solutions || {};
+    const statement = problem?.problem_statement
+        || problem?.description
+        || solutions['Problem Statement']?.description
+        || solutions['Problem Description']?.description
+        || solutions.Problem?.description;
+    return typeof statement === 'string' ? statement.trim() : '';
 }
 
 function cancelPythonRun() {
@@ -731,6 +758,7 @@ function renderExplorerTree() {
         const catNode = document.createElement('div');
         catNode.className = 'tree-node-category';
         catNode.setAttribute('data-name', category.category_name.toLowerCase());
+        catNode.dataset.id = String(category.category_id);
         
         const catHeader = document.createElement('div');
         catHeader.className = 'tree-node-header';
@@ -782,6 +810,8 @@ function renderExplorerTree() {
         catHeader.appendChild(title);
         catHeader.appendChild(count);
         catNode.appendChild(catHeader);
+        const categoryProblems = category.subcategories.flatMap(subcategory => subcategory.problems);
+        catNode.appendChild(createTopicProgress(categoryProblems, category.category_name));
         
         // Expand / Collapse Category Node
         catHeader.addEventListener('click', (e) => {
@@ -796,6 +826,7 @@ function renderExplorerTree() {
             const subNode = document.createElement('div');
             subNode.className = 'tree-node-subcategory';
             subNode.setAttribute('data-name', sub.subcategory_name.toLowerCase());
+            subNode.dataset.id = String(sub.subcategory_id);
             
             const subHeader = document.createElement('div');
             subHeader.className = 'tree-node-header';
@@ -841,6 +872,7 @@ function renderExplorerTree() {
             subHeader.appendChild(subTitle);
             subHeader.appendChild(subCount);
             subNode.appendChild(subHeader);
+            subNode.appendChild(createTopicProgress(sub.problems, sub.subcategory_name));
             
             // Expand / Collapse Subcategory Node
             subHeader.addEventListener('click', (e) => {
@@ -853,9 +885,11 @@ function renderExplorerTree() {
             
             sub.problems.forEach((prob) => {
                 const probItem = document.createElement('div');
-                probItem.className = `problem-item ${prob.scraped ? 'scraped' : ''}`;
+                probItem.className = `problem-item ${isProblemScraped(prob) ? 'scraped' : ''}`;
                 probItem.setAttribute('data-id', prob.problem_id);
                 probItem.setAttribute('data-name', prob.problem_name.toLowerCase());
+                probItem.dataset.categoryId = String(category.category_id);
+                probItem.dataset.subcategoryId = String(sub.subcategory_id);
                 
                 // Active highlight
                 if (activeProblem && activeProblem.problem_id === prob.problem_id) {
@@ -1110,17 +1144,158 @@ function updateFilterInfo() {
     filterInfo.innerText = `Total ${total} problems`;
 }
 
+function updateTopicProgress(progress, problems, topicName) {
+    const solved = problems.filter(problem => solvedProblems.has(String(problem.problem_id))).length;
+    const total = problems.length;
+    const percent = total ? Math.round((solved / total) * 100) : 0;
+    const fill = progress.querySelector('.topic-progress-fill');
+    const label = progress.querySelector('.topic-progress-label');
+
+    fill.style.width = `${percent}%`;
+    label.textContent = `${solved}/${total} solved`;
+    progress.setAttribute('aria-valuenow', String(solved));
+    progress.setAttribute('aria-valuemax', String(total));
+    progress.setAttribute('aria-label', `${topicName}: ${solved} of ${total} problems solved`);
+    progress.title = `${topicName}: ${solved} of ${total} problems solved`;
+}
+
+function createTopicProgress(problems, topicName) {
+    const progress = document.createElement('div');
+    progress.className = 'topic-progress';
+    progress.setAttribute('role', 'progressbar');
+    progress.setAttribute('aria-valuemin', '0');
+
+    const label = document.createElement('span');
+    label.className = 'topic-progress-label';
+
+    const track = document.createElement('div');
+    track.className = 'topic-progress-track';
+    track.setAttribute('aria-hidden', 'true');
+
+    const fill = document.createElement('div');
+    fill.className = 'topic-progress-fill';
+    track.appendChild(fill);
+    progress.append(label, track);
+    updateTopicProgress(progress, problems, topicName);
+    return progress;
+}
+
+function updateTopicProgressIndicators() {
+    dsaSheet.forEach(category => {
+        const categoryNode = Array.from(document.querySelectorAll('.tree-node-category'))
+            .find(node => node.dataset.id === String(category.category_id));
+        const categoryProblems = category.subcategories.flatMap(subcategory => subcategory.problems);
+        const categoryProgress = categoryNode?.querySelector(':scope > .topic-progress');
+        if (categoryProgress) {
+            updateTopicProgress(categoryProgress, categoryProblems, category.category_name);
+        }
+
+        category.subcategories.forEach(subcategory => {
+            const subcategoryNode = categoryNode && Array.from(categoryNode.querySelectorAll('.tree-node-subcategory'))
+                .find(node => node.dataset.id === String(subcategory.subcategory_id));
+            const subcategoryProgress = subcategoryNode?.querySelector(':scope > .topic-progress');
+            if (subcategoryProgress) {
+                updateTopicProgress(subcategoryProgress, subcategory.problems, subcategory.subcategory_name);
+            }
+        });
+    });
+}
+
+function restoreLastViewedProblem() {
+    const savedLocation = localStorage.getItem(LAST_VIEWED_PROBLEM_KEY);
+    if (!savedLocation) return;
+
+    let location;
+    try {
+        location = JSON.parse(savedLocation);
+    } catch {
+        localStorage.removeItem(LAST_VIEWED_PROBLEM_KEY);
+        return;
+    }
+
+    const category = dsaSheet.find(item => String(item.category_id) === location.categoryId);
+    const subcategory = category?.subcategories.find(item =>
+        String(item.subcategory_id) === location.subcategoryId
+    );
+    const problem = subcategory?.problems.find(item =>
+        String(item.problem_id) === location.problemId
+    );
+    if (!category || !subcategory || !problem) {
+        localStorage.removeItem(LAST_VIEWED_PROBLEM_KEY);
+        return;
+    }
+
+    const categoryNode = Array.from(document.querySelectorAll('.tree-node-category'))
+        .find(node => node.dataset.id === String(category.category_id));
+    const subcategoryNode = categoryNode
+        ? Array.from(categoryNode.querySelectorAll('.tree-node-subcategory'))
+            .find(node => node.dataset.id === String(subcategory.subcategory_id))
+        : null;
+    categoryNode?.classList.add('expanded');
+    subcategoryNode?.classList.add('expanded');
+
+    loadProblemViewer(problem, `${category.category_name} / ${subcategory.subcategory_name}`);
+    const problemNode = findProblemNode(problem);
+    problemNode?.scrollIntoView({ block: 'nearest' });
+}
+
+function findProblemLocation(problem) {
+    for (const category of dsaSheet) {
+        for (const subcategory of category.subcategories) {
+            if (subcategory.problems.includes(problem)) {
+                return { category, subcategory };
+            }
+        }
+    }
+    return null;
+}
+
+function findProblemNode(problem) {
+    const location = findProblemLocation(problem);
+    return Array.from(document.querySelectorAll('.problem-item'))
+        .find(item => item.dataset.id === String(problem.problem_id)
+            && (!location || (
+                item.dataset.categoryId === String(location.category.category_id)
+                && item.dataset.subcategoryId === String(location.subcategory.subcategory_id)
+            ))) || null;
+}
+
+function getExternalUrl(value, base = 'https://takeuforward.org') {
+    if (typeof value !== 'string' || !value.trim()) return null;
+    try {
+        const url = new URL(value, base);
+        return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+    } catch {
+        return null;
+    }
+}
+
+function setExternalLink(anchor, value, base) {
+    const url = getExternalUrl(value, base);
+    anchor.href = url || '#';
+    anchor.rel = 'noopener noreferrer';
+    anchor.style.display = url ? 'inline-flex' : 'none';
+}
+
 // Load problem in right viewer panel
 function loadProblemViewer(problem, categoryName) {
     activeProblem = problem;
     activeCategoryName = categoryName;
+    const location = findProblemLocation(problem);
+    if (location) {
+        localStorage.setItem(LAST_VIEWED_PROBLEM_KEY, JSON.stringify({
+            categoryId: String(location.category.category_id),
+            subcategoryId: String(location.subcategory.subcategory_id),
+            problemId: String(problem.problem_id)
+        }));
+    }
     
     // Update solved status button state
     updateSolvedButtonState(problem.problem_id);
     
     // Highlight in explorer list
     document.querySelectorAll('.problem-item').forEach(el => el.classList.remove('active'));
-    const el = document.querySelector(`.problem-item[data-id="${problem.problem_id}"]`);
+    const el = findProblemNode(problem);
     if (el) el.classList.add('active');
     
     // Toggle viewer states
@@ -1130,34 +1305,27 @@ function loadProblemViewer(problem, categoryName) {
     // Title, Category & Difficulty
     viewProbName.innerText = problem.problem_name;
     viewProbCategory.innerText = categoryName;
+    problemStatementContent.textContent = getProblemStatement(problem)
+        || 'Problem statement has not been scraped yet.';
     
     viewProbDifficulty.className = `badge difficulty-${problem.difficulty.toLowerCase()}`;
     viewProbDifficulty.innerText = problem.difficulty;
     
     // External links
-    if (problem.leetcode && problem.leetcode !== null) {
-        linkLeetcode.href = problem.leetcode;
-        linkLeetcode.style.display = 'inline-flex';
-    } else {
-        linkLeetcode.style.display = 'none';
-    }
-    
-    if (problem.article && problem.article !== null) {
-        linkArticle.href = problem.article;
-        linkArticle.style.display = 'inline-flex';
-    } else {
-        linkArticle.style.display = 'none';
-    }
+    setExternalLink(linkLeetcode, problem.leetcode, 'https://leetcode.com');
+    setExternalLink(linkArticle, problem.article);
+    setExternalLink(linkPractice, problem.practice || problem.plus);
     
     // Render approach select dropdown
     approachSelect.innerHTML = '';
     
-    if (problem.scraped && problem.solutions && Object.keys(problem.solutions).length > 0) {
+    if (isProblemScraped(problem)) {
         // Problem has solution code scraped
         let approachCount = 0;
         
         Object.entries(problem.solutions).forEach(([approachName, details]) => {
-            if (approachName === 'Examples' || approachName === 'Video Explanation') return;
+            if (['examples', 'video explanation', 'problem statement', 'problem description', 'problem']
+                .includes(approachName.toLowerCase())) return;
             
             const option = document.createElement('option');
             option.value = approachName;
@@ -1167,15 +1335,17 @@ function loadProblemViewer(problem, categoryName) {
         });
         
         if (approachCount === 0) {
-            // Fallback: solution might only be raw code
             const option = document.createElement('option');
-            option.value = 'General';
-            option.innerText = 'General Solution';
+            option.value = 'none';
+            option.innerText = 'No approaches available';
             approachSelect.appendChild(option);
+            approachSelect.disabled = true;
+            codeDisplay.innerText = '// No solution approaches have been captured for this problem yet.';
+            complexityDisplay.innerText = 'Time Complexity: Unknown\nSpace Complexity: Unknown';
+        } else {
+            approachSelect.disabled = false;
+            renderCodeContent();
         }
-        
-        approachSelect.disabled = false;
-        renderCodeContent();
     } else {
         // Problem is not scraped yet
         const option = document.createElement('option');
@@ -1366,6 +1536,7 @@ function toggleSolvedState(problemId) {
             }
         }
     }
+    updateTopicProgressIndicators();
     
     logToConsole(`Updated solved status for problem ID ${problemId}.`, "info");
 }

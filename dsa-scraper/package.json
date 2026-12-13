@@ -8,6 +8,7 @@
     "start": "node server.js",
     "dev": "node server.js",
     "find-urls": "node find_live_urls.js",
+    "backfill-test-cases": "node backfill_test_cases.js",
     "test": "node --test scraper.test.js"
   },
   "dependencies": {
